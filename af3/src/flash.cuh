@@ -2204,7 +2204,7 @@ template <int D, int WARPS, bool MASKED, int BK = FA_BK, bool REG = false,
 }
 // FP8 (e4m3) grid attention where the card has FP8 tensor instructions (fp8Tensor): the unmasked, dense 32-wide form
 // flashGrid2R takes, its Q K^T and P V in m16n8k32 e4m3 MMAs (half the f16 form's MMAs). Q is rounded to e4m3 as it is
-// loaded (scale, log2(e) and a query bias folded in first; on small sm_120 cards by gridInK: GridQ8), K and V by the projection (gridInK's kv8) into K8 and V8
+// loaded (scale, log2(e) and a query bias folded in first; on sm_89 and small sm_120 cards by the projection: GridQ8), K and V by the projection (gridInK's kv8) into K8 and V8
 // [row][pos][W], V then by fp8VtK into Vt8 [row][W][NK] - transposed, since there is no 8-bit ldmatrix.trans, each 32-key
 // group permuted (logical position p, r = p mod 16, t = r / 4, b = r mod 4, holds physical key 16 * (p / 16) + (b < 2 ?
 // 2t + b : 6 + 2t + b)) so a thread's P accumulators are already an m16n8k32 A fragment, the keys padded to 64 with zeros. P = 2^(s - m + 8), in
