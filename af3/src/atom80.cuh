@@ -26,6 +26,8 @@
 #ifndef LF_ATOM80_S5
 #define LF_ATOM80_S5 1
 #endif
+// (the sm_120 of an RTX PRO 4000 or an RTX 50 too)
+#define LF_ATOM80_S5_ARCH ((__CUDA_ARCH__ >= 800 && (__CUDA_ARCH__ < 890 || (LF_ATOM80_SM89 && __CUDA_ARCH__ == 890))) || __CUDA_ARCH__ == 1200)
 #ifndef LF_ATOM80_ATT2H
 #define LF_ATOM80_ATT2H 1
 #endif
@@ -661,7 +663,7 @@ struct QkvW10Args {
 template <bool CHAINED, int START_SRC>
 __global__ void __launch_bounds__(320, fitBlocks(2, QKV_W10_SMEM))
 atomQkvW10K(const QkvW10Args p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && (__CUDA_ARCH__ < 890 || (LF_ATOM80_SM89 && __CUDA_ARCH__ == 890))
+#if defined(__CUDA_ARCH__) && LF_ATOM80_S5_ARCH
   extern __shared__ __align__(16) uint8_t smem[];
   half* sXq = reinterpret_cast<half*>(smem);
   half* sXk = sXq + 80 * 128; // 40,960 B total for sXq + sXk
@@ -722,6 +724,15 @@ atomQkvW10K(const QkvW10Args p) {
         v = make_float4((u.x + sk.x) * qm, (u.y + sk.y) * qm, (u.z + sk.z) * qm, (u.w + sk.w) * qm);
         *reinterpret_cast<float4*>(p.act + (size_t)row * 128 + c4) = v;
       }
+#if __CUDA_ARCH__ >= 1200      // encoderStart2DK's and broadcastSkip2DK's one-pass LayerNorm, to the bit
+      float sum = (v.x + v.y) + (v.z + v.w);
+      float ss = fmaf(v.x, v.x, fmaf(v.y, v.y, fmaf(v.z, v.z, v.w * v.w)));
+#pragma unroll
+      for (int o = 16; o; o >>= 1) { sum += __shfl_xor_sync(~0u, sum, o); ss += __shfl_xor_sync(~0u, ss, o); }
+      const float mean = sum * (1.f / 128.f);
+      const float inv = rsqrtf(fmaxf(fmaf(-mean, mean, ss * (1.f / 128.f)), 0.f) + 1e-5f), mi = -mean * inv;
+      const float n0 = fmaf(v.x, inv, mi), n1 = fmaf(v.y, inv, mi), n2 = fmaf(v.z, inv, mi), n3 = fmaf(v.w, inv, mi);
+#else
       float sum = (v.x + v.y) + (v.z + v.w);
 #pragma unroll
       for (int o = 16; o; o >>= 1) sum += __shfl_xor_sync(~0u, sum, o);
@@ -732,6 +743,7 @@ atomQkvW10K(const QkvW10Args p) {
       for (int o = 16; o; o >>= 1) qv += __shfl_xor_sync(~0u, qv, o);
       const float inv = rsqrtf(qv * (1.f / 128.f) + 1e-5f);
       const float n0 = d0 * inv, n1 = d1 * inv, n2 = d2 * inv, n3 = d3 * inv;
+#endif
       const float4 qs = __ldg(reinterpret_cast<const float4*>(p.qScale + (size_t)qr * 128 + c4));
       const float4 qh = __ldg(reinterpret_cast<const float4*>(p.qShift + (size_t)qr * 128 + c4));
       const float q0v = qs.x * n0 + qh.x, q1v = qs.y * n1 + qh.y, q2v = qs.z * n2 + qh.z, q3v = qs.w * n3 + qh.w;
@@ -843,7 +855,7 @@ struct FqW10Args {
 template <bool SACT, bool FUSE_QKV, bool CHAINED>
 __global__ void __launch_bounds__(320, fitBlocks(2, ffnW10Smem<SACT>()))
 atomFfnW10K(const FqW10Args p) {
-#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && (__CUDA_ARCH__ < 890 || (LF_ATOM80_SM89 && __CUDA_ARCH__ == 890))
+#if defined(__CUDA_ARCH__) && LF_ATOM80_S5_ARCH
   constexpr int SACT_B = SACT ? 40960 : 0;
   extern __shared__ __align__(16) uint8_t smem[];
 
@@ -1620,12 +1632,17 @@ inline void runQkvLn(float* act, const half* prevY, const float* prevGate, const
   }
 }
 
+// An sm_120 under 114 SMs takes the start and feed-forward super-kernels as well. --define=LF_ATOM80_S5_SM12=0: as before
+#ifndef LF_ATOM80_S5_SM12
+#define LF_ATOM80_S5_SM12 1
+#endif
+inline bool smallSm120() { return LF_ATOM80_S5_SM12 && ccOf() == 120 && onThisCard() && tri90::smCount() < 114; }
 inline bool useFq80(size_t q1) {
 #if !LF_ATOM80 || !LF_ATOM80_S5
   (void)q1;
   return false;
 #else
-  return onAmpere() && q1 >= 16 && (ccOf() != 89 || ((q1 + 15) / 16) >= (size_t)gemm16Sms()) && fitsSmem((size_t)ffnW10Smem<false>());
+  return ((onAmpere() && (ccOf() != 89 || ((q1 + 15) / 16) >= (size_t)gemm16Sms())) || smallSm120()) && q1 >= 16 && fitsSmem((size_t)ffnW10Smem<false>());
 #endif
 }
 
