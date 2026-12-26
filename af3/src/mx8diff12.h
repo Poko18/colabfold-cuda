@@ -62,6 +62,11 @@ bool launchUpSwiglu(const uint8_t* x8, const uint32_t* sfX, const uint8_t* w8, c
 #ifndef LF_DT_QKV12
 #define LF_DT_QKV12 1        // 0: linear()
 #endif
+// ...and its output product, 768 -> 768: 705 to 1,056 rows in one wave of 96 x 128 tiles, 7 to 11% less than cuBLAS's (141 to 211 tokens,
+// five samples). Under those rows cuBLAS's smaller tiles are ahead. 0: cuBLAS's
+#ifndef LF_DT_OUT12
+#define LF_DT_OUT12 1
+#endif
 #if LF_DT_QKV12
 bool takesQkv16(int M, int N, int K);
 bool launchQkv16(const half* x, const half* wt, half* y, int M, int N, int K, cudaStream_t stream);
