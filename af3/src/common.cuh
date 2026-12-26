@@ -2370,6 +2370,10 @@ inline bool bf16Kernels() {
 #ifndef LF_GRID_Q8
 #define LF_GRID_Q8 1
 #endif
+// ...under --approx too (gridIn8hSm12K, flash8hSm12K). -DLF_GRID_Q8H=0: f16 there
+#ifndef LF_GRID_Q8H
+#define LF_GRID_Q8H 1
+#endif
 #ifndef LF_GRID_Q8_SM89
 #define LF_GRID_Q8_SM89 1
 #endif
