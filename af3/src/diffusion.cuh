@@ -6404,7 +6404,8 @@ inline void precomputeNow(DiffusionFold& f, const std::vector<float>& levels) {
     if (LF_PREG_WIN12 && winForm && !f.preWinWant && ccOf() == 120 && tri90::smCount() < 114) {
       const size_t level = (size_t)n * (ldn + ldr) * 2;
       const int w = std::min<int>(S, (int)std::min<size_t>(16, ((size_t)1 << 30) / level));
-      if (w > 1 && roomFor((size_t)w * n * (size_t)(ldn + ldr + 2 * Ca) * 2 + rows * (size_t)Ca * 4,
+      // (asked with what the lever below adds to its own question: a yes here that it answers no would lose the one level too)
+      if (w > 1 && roomFor((size_t)w * n * (size_t)(ldn + ldr + 2 * Ca) * 2 + rows * (size_t)Ca * 4 + othersReserved("diff.preGWin"),
                            { "pre.gN", "pre.gR", "pre.cn", "pre.condT" })) winLevels = w;
     }
     int win = winForm && winLevels < S && LF_PREG_CAP && bytes > cardBytes() / LF_PREG_CAP ? winLevels : 0;
