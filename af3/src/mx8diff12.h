@@ -8,7 +8,7 @@
 //   bit 1 (2, opt-in) : Attention OutProj (`mx8DiffGemmK`)
 //   bit 2 (4, opt-in) : Hybrid QKVg — keeps Q+K in exact FP16 (CUBLAS_COMPUTE_32F, mirroring Hopper AF3_QKV_HYB) and runs V+G on MXFP8
 // Active ONLY in `default` mode (fp8Tensor() && !allowApprox() && !DENOISER16 && ccOf() == 120), leaving --fp8 --approx,
-// --no-fp8, --no-fp8 --approx, --f32, and Chai-1 untouched, but for LF_DT_QKV12's f16 product below (cuBLAS's bytes).
+// --no-fp8, --no-fp8 --approx, --f32, and Chai-1 untouched, but for LF_DT_QKV12's and LF_DT_OUT12's f16 products below (cuBLAS's bytes).
 #pragma once
 #ifndef LF_MXFP8_DIFF_SM12
 #define LF_MXFP8_DIFF_SM12 1

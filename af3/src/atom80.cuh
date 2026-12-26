@@ -12,9 +12,9 @@
 //   4. Ampere (80 <= cc < 89) atomAtt80_2H_K<PACKED_IDS>: 2-head 128-th (4-warp) MMA atom attention with full
 //      128B-line cp.async K/V loads across adjacent head pairs, async gate staging, and coalesced 16B uint4 output
 //      stores (32 KB SMEM -> 5 blk/SM on A100/A30; 0 B spills on sm_80).
-//   All new v2 paths (W10 super-kernels, 2-Head CTA attention, chained AdaLN QKV) are gated strictly to Ampere
-//   (80 <= cc < 89), leaving T4/Ada/Hopper/Blackwell 100% untouched.
-//   Toggleable via -DLF_ATOM80=0 (master) or -DLF_ATOM80_S5=0 / -DLF_ATOM80_ATT2H=0 / -DLF_ATOM80_CHAINED=0.
+//   All new v2 paths (W10 super-kernels, 2-Head CTA attention, chained AdaLN QKV) are gated to Ampere
+//   (80 <= cc < 89); the W10 super-kernels, unchained, also run on an sm_120 under 114 SMs (LF_ATOM80_S5_SM12).
+//   Toggleable via -DLF_ATOM80=0 (master) or -DLF_ATOM80_S5=0 / -DLF_ATOM80_S5_SM12=0 / -DLF_ATOM80_ATT2H=0 / -DLF_ATOM80_CHAINED=0.
 #pragma once
 #include <map>
 #include <set>
@@ -851,7 +851,7 @@ struct FqW10Args {
 //   320 threads = 5 samples x 2 N-warps (M=80 = 5 samples x 16 atoms).
 //   !SACT (48 KB): 2-stage NC=32 -> 2 CTAs/SM (20 warps/SM) on 100 KB cards.
 //    SACT (80 KB): 40 KB sAct + 32 KB 2-stage W1 + 8 KB W2 -> 2 CTAs/SM (20 warps/SM) on A100/A30 with 0 act HBM round-trip.
-//   0 B stack / 0 B spills across sm_75..sm_120 (freshTid/freshBid prevents ptxas live-range hoisting across Phase 3).
+//   0 B stack / 0 B spills on sm_80, 8 bytes of stack on sm_120 (freshTid/freshBid prevents ptxas live-range hoisting across Phase 3).
 template <bool SACT, bool FUSE_QKV, bool CHAINED>
 __global__ void __launch_bounds__(320, fitBlocks(2, ffnW10Smem<SACT>()))
 atomFfnW10K(const FqW10Args p) {
